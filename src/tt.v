@@ -4,15 +4,17 @@ module src
 pub const tt_exact = 0   // Exact score (PV node)
 pub const tt_alpha = 1   // Upper bound (fail-low)
 pub const tt_beta  = 2   // Lower bound (fail-high, cut node)
+pub const default_hash_mb = 64
+pub const max_hash_mb = 256
 
 pub struct TTEntry {
 pub mut:
-	hash   u64   // Zobrist hash key
-	depth  i8    // Search depth
-	flag   i8    // tt_exact, tt_alpha, or tt_beta
-	score  i16   // Stored score
-	best   Move  // Best move from this position
-	age    i8    // Age for replacement scheme
+	hash       u64 // Zobrist hash key
+	best       u32 // Packed best move; move score is not needed in the TT
+	depth      i8  // Search depth
+	flag       i8  // tt_exact, tt_alpha, or tt_beta
+	score      i16 // Stored score
+	age        i8  // Age for replacement scheme
 }
 
 pub struct TranspositionTable {
@@ -23,15 +25,31 @@ pub mut:
 }
 
 pub fn new_tt(size_mb int) TranspositionTable {
-	// Calculate number of entries based on megabytes
-	// Each entry is approximately: 8 (hash) + 1 (depth) + 1 (flag) + 2 (score) + 8 (move) + 1 (age) = ~21 bytes
-	// For simplicity, use ~24 bytes per entry
-	entries := (size_mb * 1024 * 1024) / 24
-	
+	entries := if size_mb > 0 {
+		(size_mb * 1024 * 1024) / int(sizeof(TTEntry))
+	} else {
+		0
+	}
 	return TranspositionTable{
 		table: []TTEntry{len: entries}
 		size: entries
 		age: 0
+	}
+}
+
+pub fn (mut tt TranspositionTable) resize(size_mb int) {
+	unsafe {
+		tt.table.free()
+	}
+	tt = new_tt(size_mb)
+}
+
+pub fn (entry TTEntry) best_move() Move {
+	return Move{
+		from: int(entry.best & 0x3f)
+		to: int((entry.best >> 6) & 0x3f)
+		promote: int((entry.best >> 12) & 0x7)
+		bits: int((entry.best >> 15) & 0x3f)
 	}
 }
 
@@ -94,10 +112,14 @@ pub fn (mut tt TranspositionTable) store(hash u64, depth int, flag int, score in
 			depth: i8(depth)
 			flag: i8(flag)
 			score: i16(score)
-			best: best
+			best: pack_move(best)
 			age: tt.age
 		}
 	}
+}
+
+fn pack_move(m Move) u32 {
+	return u32(m.from & 0x3f) | (u32(m.to & 0x3f) << 6) | (u32(m.promote & 0x7) << 12) | (u32(m.bits & 0x3f) << 15)
 }
 
 // Adjust mate scores when storing/retrieving from TT

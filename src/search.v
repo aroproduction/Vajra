@@ -34,7 +34,7 @@ pub mut:
 pub fn new_search() Search {
 	return Search{
 		move_stack: []Move{len: 0, cap: 20000} // Pre-allocate ample space
-		tt: new_tt(64) // 64 MB transposition table
+		tt: new_tt(0)
 	}
 }
 
@@ -50,6 +50,9 @@ pub fn (mut s Search) think(mut b Board, depth_limit int, time_limit_ms int) Sea
 	s.nodes = 0
 	s.stop = false
 	s.stop_time = 0
+	if s.tt.size == 0 {
+		s.tt.resize(default_hash_mb)
+	}
 	
 	// Reset search ply
 	b.ply = 0
@@ -107,13 +110,13 @@ pub fn (mut s Search) think(mut b Board, depth_limit int, time_limit_ms int) Sea
 		if score > 9000 {
 			// Positive mate score - we're mating opponent
 			mate_in := (mate_score - score + 1) / 2
-			print("info depth $depth score mate $mate_in nodes $s.nodes time $elapsed nps $nps pv")
+			print("info depth ${depth} score mate ${mate_in} nodes ${s.nodes} time ${elapsed} nps ${nps} pv")
 		} else if score < -9000 {
 			// Negative mate score - we're being mated
 			mate_in := -(mate_score + score + 1) / 2
-			print("info depth $depth score mate $mate_in nodes $s.nodes time $elapsed nps $nps pv")
+			print("info depth ${depth} score mate ${mate_in} nodes ${s.nodes} time ${elapsed} nps ${nps} pv")
 		} else {
-			print("info depth $depth score cp $score nodes $s.nodes time $elapsed nps $nps pv")
+			print("info depth ${depth} score cp ${score} nodes ${s.nodes} time ${elapsed} nps ${nps} pv")
 		}
 		for i in 0 .. s.pv_length[0] {
 			print(" " + s.pv_table[0][i].str())
@@ -146,7 +149,7 @@ fn (mut s Search) search(mut b Board, alpha int, beta int, depth int) int {
 	mut tt_move := Move{}
 	
 	if tt_hit.hash == b.hash {
-		tt_move = tt_hit.best
+		tt_move = tt_hit.best_move()
 		
 		// TT cutoff: use stored value if depth is sufficient
 		// BUT: Don't allow cutoffs at root (ply=0) - we need to find the actual best move
@@ -458,7 +461,7 @@ fn (mut s Search) quiesce(mut b Board, alpha int, beta int) int {
 
 fn (mut s Search) score_move(mut b Board, m Move, tt_move Move) int {
 	// TT move gets highest priority (after PV)
-	if tt_move.from != 0 && m.is_same(tt_move) {
+	if tt_move.from != tt_move.to && m.is_same(tt_move) {
 		return 9000000
 	}
 	

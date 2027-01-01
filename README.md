@@ -1,4 +1,4 @@
-# Vajra 2.0
+# Vajra 2.1
 
 <div align="center">
 
@@ -22,17 +22,21 @@ Based on [TSCP](http://www.tckerrigan.com/Chess/TSCP/) by Tom Kerrigan
 
 **Architecture:** UCI compliant, Zobrist hashing, zero-allocation move generation
 
+The transposition table stores compact entries. Its default Hash size is 64 MB, matching the
+previous release's search capacity, and can be changed from a UCI GUI (1-256 MB). Use a smaller
+Hash value such as 16 MB when memory is limited.
+
 ## Compilation
 
 Requires [V compiler](https://github.com/vlang/v)
 
 ```bash
-# Interactive (recommended)
+# Interactive
 compile.bat              # Windows
 ./compile.sh             # Linux/macOS
 
 # Manual
-v -prod main.v -o bin/vajra2
+v -prod -cc msvc main.v -o bin/vajra21.exe  # From an x64 Native Tools prompt
 ```
 
 ## Usage
@@ -41,7 +45,7 @@ Works with any UCI chess GUI (Arena, CuteChess, BanksiaGUI, etc.)
 
 **Recommended Settings:**
 ```
-Hash=64-256 MB
+Hash=64 MB (default; configurable from 1-256 MB)
 Threads=1
 Ponder=Off
 ```

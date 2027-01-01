@@ -45,12 +45,15 @@ pub fn uci_loop() {
 		match cmd {
 			"quit" { break }
 			"uci" {
-				println("id name Vajra")
+				println("id name Vajra 2.1")
 				println("id author Vajra Team")
-				// println("option name Hash type spin default 64 min 1 max 1024")
+				println("option name Hash type spin default ${default_hash_mb} min 1 max ${max_hash_mb}")
 				println("uciok")
 			}
 			"isready" { println("readyok") }
+			"setoption" {
+				setoption(parts, mut search)
+			}
 			"ucinewgame" {
 				b.init_board()
 				// Clear transposition table
@@ -76,7 +79,7 @@ pub fn uci_loop() {
 					sw := time.new_stopwatch()
 					nodes := b.perft(depth)
 					elapsed_ms := sw.elapsed().milliseconds()
-					println("Nodes: $nodes Time: ${elapsed_ms}ms")
+					println("Nodes: ${nodes} Time: ${elapsed_ms}ms")
 				}
 			}
 			else {
@@ -84,6 +87,33 @@ pub fn uci_loop() {
 			}
 		}
 	}
+}
+
+fn setoption(parts []string, mut search Search) {
+	mut option_name := ''
+	mut value := ''
+	mut has_value := false
+	for i := 1; i < parts.len; i++ {
+		if parts[i] == 'name' && i + 1 < parts.len {
+			option_name = parts[i + 1]
+		} else if parts[i] == 'value' && i + 1 < parts.len {
+			value = parts[i + 1]
+			has_value = true
+		}
+	}
+	if option_name != 'Hash' {
+		return
+	}
+	if !has_value {
+		println('info string setoption name Hash requires a value')
+		return
+	}
+	hash_mb := value.int()
+	if hash_mb < 1 || hash_mb > max_hash_mb {
+		println('info string Hash must be between 1 and ${max_hash_mb} MB')
+		return
+	}
+	search.tt.resize(hash_mb)
 }
 
 fn parse_position(mut b Board, parts []string) {
@@ -138,7 +168,7 @@ fn parse_go(mut b Board, parts []string, mut search Search) {
 				if i+1 < parts.len {
 					d := parts[i+1].int()
 					nodes := b.perft(d)
-					println("Nodes: $nodes")
+					println("Nodes: ${nodes}")
 					return 
 				}
 			}

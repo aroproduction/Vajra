@@ -12,6 +12,7 @@ The `tests/` directory contains the following test files:
 - **movegen_test.v** - Move generation correctness validated with perft tests
 - **attack_test.v** - Attack detection for all piece types
 - **eval_test.v** - Evaluation function correctness and consistency
+- **tt_test.v** - Compact transposition-table entry sizing and move round-tripping
 
 ## Running Tests
 
